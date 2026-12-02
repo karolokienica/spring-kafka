@@ -43,8 +43,8 @@ public class KafkaApplication {
 		typeMapper.setTypePrecedence(JacksonJavaTypeMapper.TypePrecedence.TYPE_ID);
 		typeMapper.addTrustedPackages("app.common", "app.listener");
         Map<String, Class<?>> mappings = new HashMap<>();
-		mappings.put(FOOS_TOPIC, Foo2.class);
-		mappings.put(BARS_TOPIC, Bar2.class);
+		mappings.put("foo", Foo2.class);
+		mappings.put("bar", Bar2.class);
 		typeMapper.setIdClassMapping(mappings);
 		converter.setTypeMapper(typeMapper);
 		return converter;
