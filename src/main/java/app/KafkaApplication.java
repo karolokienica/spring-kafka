@@ -1,31 +1,30 @@
 package app;
 
-import app.common.Bar2;
-import app.common.Foo2;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.converter.BatchMessagingMessageConverter;
 import org.springframework.kafka.support.converter.JacksonJsonMessageConverter;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
-import org.springframework.kafka.support.mapping.DefaultJacksonJavaTypeMapper;
-import org.springframework.kafka.support.mapping.JacksonJavaTypeMapper;
 import org.springframework.util.backoff.FixedBackOff;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import static app.common.Constants.BARS_TOPIC;
-import static app.common.Constants.FOOS_TOPIC;
+import java.util.concurrent.CountDownLatch;
 
 @SpringBootApplication(scanBasePackages = {"app.controller", "app.common", "app.listener"})
 public class KafkaApplication {
-	static void main(String[] args) {
-		SpringApplication.run(KafkaApplication.class, args);
+	public final static CountDownLatch LATCH = new CountDownLatch(1);
+	static void main(String[] args) throws InterruptedException {
+		ConfigurableApplicationContext context = SpringApplication.run(KafkaApplication.class, args);
+		LATCH.await();
+		Thread.sleep(5_000);
+		context.close();
 	}
 
 	@Bean
@@ -38,25 +37,21 @@ public class KafkaApplication {
 
 	@Bean
 	public RecordMessageConverter converter() {
-		JacksonJsonMessageConverter converter = new JacksonJsonMessageConverter();
-		DefaultJacksonJavaTypeMapper typeMapper = new DefaultJacksonJavaTypeMapper();
-		typeMapper.setTypePrecedence(JacksonJavaTypeMapper.TypePrecedence.TYPE_ID);
-		typeMapper.addTrustedPackages("app.common", "app.listener");
-        Map<String, Class<?>> mappings = new HashMap<>();
-		mappings.put("foo", Foo2.class);
-		mappings.put("bar", Bar2.class);
-		typeMapper.setIdClassMapping(mappings);
-		converter.setTypeMapper(typeMapper);
-		return converter;
+		return new JacksonJsonMessageConverter();
 	}
 
 	@Bean
-	public NewTopic foos() {
-		return new NewTopic(FOOS_TOPIC, 1, (short) 1);
+	public BatchMessagingMessageConverter batchConverter() {
+		return new BatchMessagingMessageConverter(converter());
 	}
 
 	@Bean
-	public NewTopic bars() {
-		return new NewTopic(BARS_TOPIC, 1, (short) 1);
+	public NewTopic topic2() {
+		return TopicBuilder.name("topic2").partitions(1).replicas(1).build();
+	}
+
+	@Bean
+	public NewTopic topic3() {
+		return TopicBuilder.name("topic3").partitions(1).replicas(1).build();
 	}
 }
